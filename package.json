@@ -1,0 +1,25 @@
+{
+  "name": "no-database-no-problem",
+  "version": "0.0.1",
+  "main": "dist/index.js",
+  "type": "module",
+  "scripts": {
+    "test": "tsx --test src/index.test.ts",
+    "typecheck": "tsc --noEmit",
+    "lint:fix": "oxlint --fix --type-aware",
+    "format:fix": "prettier --write ."
+  },
+  "license": "BSD-3-Clause",
+  "devDependencies": {
+    "@types/node": "^24.9.1",
+    "memfs": "^4.50.0",
+    "oxlint": "^1.25.0",
+    "oxlint-tsgolint": "^0.4.0",
+    "prettier": "^3.6.2",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "superjson": "^2.2.3"
+  }
+}
