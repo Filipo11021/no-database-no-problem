@@ -44,9 +44,11 @@ export const createBook = createCommandFactory<
 import { createPrevayler } from "src/index";
 import { createFileSystem } from "src/utils/file-system";
 import { createTime } from "src/utils/time";
+import { createSuperjsonSerializer } from "src/utils/serializer";
 
 const fileSystem = createFileSystem();
 const time = createTime();
+const serializer = createSuperjsonSerializer();
 
 const prevayler = await createPrevayler<SystemState>(
   {
@@ -57,7 +59,10 @@ const prevayler = await createPrevayler<SystemState>(
   { fileSystem, time },
 );
 
-await prevayler.dispatch(createBook({ id: "1", title: "The Great Gatsby" }));
+const createBookResult = await prevayler.dispatch(
+  createBook({ id: "1", title: "The Great Gatsby" }),
+);
+if (!createBookResult.ok) throw createBookResult.error;
 
 const books = prevayler.getState().books;
 // books => [{ id: "1", title: "The Great Gatsby", createdAt: Date }]

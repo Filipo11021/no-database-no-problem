@@ -2,6 +2,7 @@ import { createPrevayler } from "./index.js";
 import { createCommandFactory, type CommandFactory } from "./command.js";
 import { createTestTime } from "./utils/time.js";
 import { createInMemoryFileSystem } from "./utils/file-system.js";
+import { createSuperjsonSerializer } from "./utils/serializer.js";
 
 type Contact = {
   name: string;
@@ -39,6 +40,7 @@ export const doNothingCommand = createCommandFactory<
 export function createTestPrevayler() {
   const time = createTestTime();
   const fileSystem = createInMemoryFileSystem();
+  const serializer = createSuperjsonSerializer();
 
   return function ({
     commands,
@@ -53,7 +55,7 @@ export function createTestPrevayler() {
         initialSystem: initialState,
         journalDirectory: "test-journal",
       },
-      { time, fileSystem },
+      { time, fileSystem, serializer },
     );
   };
 }

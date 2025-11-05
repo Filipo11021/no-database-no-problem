@@ -25,8 +25,8 @@ void describe("Prevayler", () => {
     const prevaylerFactory = createTestPrevayler();
     const prevayler = await prevaylerFactory({ commands: [addContactCommand] });
 
-    await prevayler.dispatch(addContactCommand("Ann"));
-    await prevayler.dispatch(addContactCommand("Bob"));
+    assert.equal((await prevayler.dispatch(addContactCommand("Ann"))).ok, true);
+    assert.equal((await prevayler.dispatch(addContactCommand("Bob"))).ok, true);
     await prevayler.close();
 
     const prevayler2 = await prevaylerFactory({
@@ -49,26 +49,27 @@ void describe("Prevayler", () => {
     await prevayler.dispatch(addContactCommand("Ann"));
     const stateBefore = structuredClone(prevayler.getState());
 
-    await prevayler.dispatch(doNothingCommand(null));
+    assert.equal((await prevayler.dispatch(doNothingCommand(null))).ok, true);
     const stateAfter = prevayler.getState();
 
     assert.deepStrictEqual(stateAfter, stateBefore);
 
-    await prevayler.close();
+    assert.equal((await prevayler.close()).ok, true);
   });
 
   void it("should maintain state consistency and recover correctly after a command fails", async () => {
     const prevaylerFactory = createTestPrevayler();
     const prevayler = await prevaylerFactory({ commands: [addContactCommand] });
 
-    await prevayler.dispatch(addContactCommand("Ann"));
-    await assert.rejects(prevayler.dispatch(throwErrorCommand(null)));
+    assert.equal((await prevayler.dispatch(addContactCommand("Ann"))).ok, true);
+    assert.equal((await prevayler.dispatch(throwErrorCommand(null))).ok, false);
 
     assert.deepStrictEqual(prevayler.getState(), {
       contacts: [{ name: "Ann", createdAt: new Date(0) }],
     });
-    await prevayler.dispatch(addContactCommand("Bob"));
-    await prevayler.close();
+
+    assert.equal((await prevayler.dispatch(addContactCommand("Bob"))).ok, true);
+    assert.equal((await prevayler.close()).ok, true);
 
     const prevayler2 = await prevaylerFactory({
       commands: [addContactCommand],
@@ -87,8 +88,8 @@ void describe("Prevayler", () => {
     const prevaylerFactory = createTestPrevayler();
     const prevayler = await prevaylerFactory({ commands: [addContactCommand] });
 
-    await prevayler.dispatch(addContactCommand("Ann"));
-    await prevayler.close();
+    assert.equal((await prevayler.dispatch(addContactCommand("Ann"))).ok, true);
+    assert.equal((await prevayler.close()).ok, true);
 
     await assert.rejects(async () => {
       await prevaylerFactory({
@@ -101,9 +102,9 @@ void describe("Prevayler", () => {
     const prevaylerFactory = createTestPrevayler();
     const prevayler = await prevaylerFactory({ commands: [addContactCommand] });
 
-    await prevayler.dispatch(addContactCommand("Ann"));
-    await prevayler.createSnapshot();
-    await prevayler.close();
+    assert.equal((await prevayler.dispatch(addContactCommand("Ann"))).ok, true);
+    assert.equal((await prevayler.createSnapshot()).ok, true);
+    assert.equal((await prevayler.close()).ok, true);
 
     await prevaylerFactory({
       commands: [],
@@ -117,8 +118,12 @@ void describe("Prevayler", () => {
   void it("should throw an error if execute command after closing", async () => {
     const prevaylerFactory = createTestPrevayler();
     const prevayler = await prevaylerFactory({ commands: [addContactCommand] });
-    await prevayler.close();
 
-    await assert.rejects(prevayler.dispatch(addContactCommand("John")));
+    assert.equal((await prevayler.close()).ok, true);
+
+    assert.equal(
+      (await prevayler.dispatch(addContactCommand("John"))).ok,
+      false,
+    );
   });
 });
