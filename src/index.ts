@@ -1,5 +1,10 @@
 import path from "node:path";
-import type { CommandFactory } from "./command.js";
+import {
+  commandFactoriesToReducerAdapter,
+  commandToAction,
+  type CommandFactory,
+  type Reducer,
+} from "./command.js";
 import { simpleHash } from "./utils/simple-hash.js";
 import { type FileHandle, type FileSystemDep } from "./utils/file-system.js";
 import { err, ok, tryAsync, type Result } from "./utils/result.js";
@@ -65,7 +70,7 @@ async function archiveJournalBackup(
 }
 
 async function restoreJournal<S>(
-  commands: CommandFactory<S, unknown>[],
+  reducer: Reducer<S, any>,
   stateStore: StateStore<S>,
   journalFileName: string,
   deps: FileSystemDep & SerializerDep,
@@ -104,7 +109,7 @@ async function restoreJournal<S>(
 
   const replayResult = replayJournal({
     eventLines: parsedJournal.eventLines,
-    commands,
+    reducer,
     stateStore,
     deps,
   });
@@ -127,12 +132,12 @@ function parseJournal(content: string) {
 
 function replayJournal<S>({
   eventLines,
-  commands,
+  reducer,
   stateStore,
   deps,
 }: {
   eventLines: string[];
-  commands: CommandFactory<S, unknown>[];
+  reducer: Reducer<S, unknown>;
   stateStore: StateStore<S>;
   deps: SerializerDep;
 }): Result<void, Error> {
@@ -140,26 +145,21 @@ function replayJournal<S>({
     if (!line || line.trim() === "") continue;
 
     const deserializeResult = deps.serializer.deserialize<{
-      type: string;
-      input: unknown;
+      action: unknown;
       stateHash: string;
       executionTime: Date;
     }>(line);
 
     if (!deserializeResult.ok) return deserializeResult;
 
-    const { type, input, stateHash, executionTime } = deserializeResult.value;
+    const { action, stateHash, executionTime } = deserializeResult.value;
 
-    const command = commands.find((command) => command._type === type);
-    if (!command) {
-      throw new Error(`Unknown command type: ${type}`);
-    }
-    const newState = command(input).dispatch(stateStore.get(), executionTime);
+    const newState = reducer(stateStore.get(), action, executionTime);
 
     if (simpleHash(newState) !== stateHash) {
       console.warn(
         "Inconsistent state detected after restoring event:\n",
-        type,
+        action,
       );
       throw new Error(
         "Inconsistent state detected during event journal replay. " +
@@ -236,6 +236,8 @@ export async function createPrevayler<State>(
   options: Options<State>,
   deps: FileSystemDep & TimeDep & SerializerDep,
 ): Promise<Prevayler<State>> {
+  const reducer = commandFactoriesToReducerAdapter(options.commands);
+
   const state = createSimpleStore<State>(options.initialSystem);
   const journalFileHandle = createSimpleStore<FileHandle | null>(null);
 
@@ -250,7 +252,7 @@ export async function createPrevayler<State>(
 
   if (backupFileNameResult.ok) {
     const restoreResult = await restoreJournal(
-      options.commands,
+      reducer,
       state,
       backupFileNameResult.value,
       deps,
@@ -275,7 +277,9 @@ export async function createPrevayler<State>(
         async () => {
           const executionTime = new Date(deps.time.now());
           const currentState = state.get();
-          const newState = await command.dispatch(currentState, executionTime);
+
+          const action = commandToAction(command);
+          const newState = reducer(currentState, action, executionTime);
 
           if (newState === currentState) return;
 
@@ -289,8 +293,7 @@ export async function createPrevayler<State>(
           const appendResult = await appendAndFlushJournalEntry(
             journalFileHandleValue,
             {
-              type: command.type,
-              input: command.input,
+              action,
               stateHash,
               executionTime,
             },

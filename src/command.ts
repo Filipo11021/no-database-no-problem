@@ -30,3 +30,26 @@ export function createCommandFactory<State, Input>(
 
   return factory;
 }
+
+export type Reducer<State, Action> = (
+  state: State,
+  action: Action,
+  executionTime: Date,
+) => State;
+
+export function commandFactoriesToReducerAdapter<
+  State,
+  Action extends { type: string; payload: unknown },
+>(commands: CommandFactory<State, unknown>[]): Reducer<State, Action> {
+  return (state, action, executionTime) => {
+    const command = commands.find((command) => command._type === action.type);
+    if (!command) {
+      throw new Error(`Unknown command type: ${action.type}`);
+    }
+    return command(action.payload).dispatch(state, executionTime);
+  };
+}
+
+export function commandToAction<State, Input>(command: Command<State, Input>) {
+  return { type: command.type, payload: command.input };
+}

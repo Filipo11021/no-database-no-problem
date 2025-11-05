@@ -44,7 +44,9 @@ void describe("Prevayler", () => {
 
   void it("should not change state if command does nothing", async () => {
     const prevaylerFactory = createTestPrevayler();
-    const prevayler = await prevaylerFactory({ commands: [addContactCommand] });
+    const prevayler = await prevaylerFactory({
+      commands: [addContactCommand, doNothingCommand],
+    });
 
     await prevayler.dispatch(addContactCommand("Ann"));
     const stateBefore = structuredClone(prevayler.getState());
@@ -81,10 +83,21 @@ void describe("Prevayler", () => {
         { name: "Bob", createdAt: new Date(2) },
       ],
     });
-    await prevayler2.close();
+    assert.equal((await prevayler2.close()).ok, true);
   });
 
-  void it("should throw an error if a command type from the journal is not found in the provided commands", async () => {
+  void it("should only dispatch registered commands", async () => {
+    const prevaylerFactory = createTestPrevayler();
+    const prevayler = await prevaylerFactory({ commands: [] });
+
+    assert.equal(
+      (await prevayler.dispatch(addContactCommand("Jan"))).ok,
+      false,
+    );
+    assert.equal((await prevayler.close()).ok, true);
+  });
+
+  void it("should throw an error if during replay command type from the journal is not found in the provided commands list", async () => {
     const prevaylerFactory = createTestPrevayler();
     const prevayler = await prevaylerFactory({ commands: [addContactCommand] });
 
