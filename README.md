@@ -50,14 +50,15 @@ const fileSystem = createFileSystem();
 const time = createTime();
 const serializer = createSuperjsonSerializer();
 
-const prevayler = await createPrevayler<SystemState>(
-  {
-    commands: [createBook],
-    initialSystem: { books: [] },
-    journalDirectory: "src/journal-data/books",
-  },
-  { fileSystem, time },
-);
+const prevayler = await createPrevayler<SystemState>({
+  fileSystem,
+  time,
+  serializer,
+})({
+  commands: [createBook],
+  initialSystem: { books: [] },
+  journalDirectory: "src/journal-data/books",
+});
 
 const createBookResult = await prevayler.dispatch(
   createBook({ id: "1", title: "The Great Gatsby" }),

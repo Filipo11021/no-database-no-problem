@@ -13,110 +13,110 @@ import type { TimeDep } from "./utils/time.ts";
 import { createSimpleStore, type SimpleStore } from "./utils/simple-store.ts";
 import type { SerializerDep } from "./utils/serializer.ts";
 
-async function createJournalBackup(
-  journalFilePath: string,
-  deps: FileSystemDep,
-): Promise<
-  Result<
-    string,
-    { type: "JournalNotFound" | "BackupNotFound" | "BackupCreationFailed" }
-  >
-> {
-  const backup = journalFilePath + ".backup";
+const createJournalBackup =
+  (deps: FileSystemDep) =>
+  async (
+    journalFilePath: string,
+  ): Promise<
+    Result<
+      string,
+      { type: "JournalNotFound" | "BackupNotFound" | "BackupCreationFailed" }
+    >
+  > => {
+    const backup = journalFilePath + ".backup";
 
-  const backupFileExists = await deps.fileSystem.access(backup);
-  if (backupFileExists.ok) return ok(backup);
+    const backupFileExists = await deps.fileSystem.access(backup);
+    if (backupFileExists.ok) return ok(backup);
 
-  const journalFileExists = await deps.fileSystem.access(journalFilePath);
-  if (!journalFileExists.ok) return err({ type: "JournalNotFound" });
+    const journalFileExists = await deps.fileSystem.access(journalFilePath);
+    if (!journalFileExists.ok) return err({ type: "JournalNotFound" });
 
-  const renameResult = await deps.fileSystem.rename(journalFilePath, backup);
-  if (!renameResult.ok) return err({ type: "BackupCreationFailed" });
+    const renameResult = await deps.fileSystem.rename(journalFilePath, backup);
+    if (!renameResult.ok) return err({ type: "BackupCreationFailed" });
 
-  return ok(backup);
-}
+    return ok(backup);
+  };
 
-async function appendAndFlushJournalEntry<T>(
-  fileHandle: FileHandle,
-  value: T,
-  deps: SerializerDep,
-): Promise<Result<void, Error>> {
-  const serializeResult = deps.serializer.serialize(value);
-  if (!serializeResult.ok) return serializeResult;
+const appendAndFlushJournalEntry =
+  (deps: SerializerDep) =>
+  async <T>(fileHandle: FileHandle, value: T): Promise<Result<void, Error>> => {
+    const serializeResult = deps.serializer.serialize(value);
+    if (!serializeResult.ok) return serializeResult;
 
-  const line = serializeResult.value + "\n";
+    const line = serializeResult.value + "\n";
 
-  const appendResult = await fileHandle.appendFile(line, { encoding: "utf-8" });
-  if (!appendResult.ok) return appendResult;
+    const appendResult = await fileHandle.appendFile(line, {
+      encoding: "utf-8",
+    });
+    if (!appendResult.ok) return appendResult;
 
-  const syncResult = await fileHandle.sync();
-  if (!syncResult.ok) return syncResult;
+    const syncResult = await fileHandle.sync();
+    if (!syncResult.ok) return syncResult;
 
-  return ok();
-}
+    return ok();
+  };
 
-async function archiveJournalBackup(
-  backup: string,
-  deps: FileSystemDep & TimeDep,
-): Promise<Result<void, Error>> {
-  const archivedBackup = `${backup}-${deps.time.now()}`;
+const archiveJournalBackup =
+  (deps: FileSystemDep & TimeDep) =>
+  async (backup: string): Promise<Result<void, Error>> => {
+    const archivedBackup = `${backup}-${deps.time.now()}`;
 
-  const canRename = await deps.fileSystem.rename(backup, archivedBackup);
-  if (!canRename.ok) {
-    return canRename;
-  }
+    const canRename = await deps.fileSystem.rename(backup, archivedBackup);
+    if (!canRename.ok) {
+      return canRename;
+    }
 
-  return ok();
-}
+    return ok();
+  };
 
-async function restoreJournal<S>(
-  reducer: Reducer<S, any>,
-  stateStore: StateStore<S>,
-  journalFileName: string,
-  deps: FileSystemDep & SerializerDep,
-): Promise<Result<void, Error>> {
-  const fileExists = await deps.fileSystem.access(journalFileName);
-  if (!fileExists.ok) {
-    return err(
-      Error(`Journal file not found: ${journalFileName}`, {
-        cause: fileExists.error,
-      }),
-    );
-  }
+const restoreJournal =
+  (deps: FileSystemDep & SerializerDep) =>
+  async <S>(
+    reducer: Reducer<S, any>,
+    stateStore: StateStore<S>,
+    journalFileName: string,
+  ): Promise<Result<void, Error>> => {
+    const fileExists = await deps.fileSystem.access(journalFileName);
+    if (!fileExists.ok) {
+      return err(
+        Error(`Journal file not found: ${journalFileName}`, {
+          cause: fileExists.error,
+        }),
+      );
+    }
 
-  const content = await deps.fileSystem.readFile(journalFileName, {
-    encoding: "utf8",
-  });
-  if (!content.ok) {
-    return err(
-      Error(`Failed to read journal file: ${journalFileName}`, {
-        cause: content.error,
-      }),
-    );
-  }
+    const content = await deps.fileSystem.readFile(journalFileName, {
+      encoding: "utf8",
+    });
+    if (!content.ok) {
+      return err(
+        Error(`Failed to read journal file: ${journalFileName}`, {
+          cause: content.error,
+        }),
+      );
+    }
 
-  const parsedJournal = parseJournal(content.value);
-  if (!parsedJournal) return ok();
+    const parsedJournal = parseJournal(content.value);
+    if (!parsedJournal) return ok();
 
-  if (parsedJournal.snapshotLine) {
-    const deserializeResult = deps.serializer.deserialize<S>(
-      parsedJournal.snapshotLine,
-    );
-    if (!deserializeResult.ok) return deserializeResult;
+    if (parsedJournal.snapshotLine) {
+      const deserializeResult = deps.serializer.deserialize<S>(
+        parsedJournal.snapshotLine,
+      );
+      if (!deserializeResult.ok) return deserializeResult;
 
-    stateStore.set(deserializeResult.value);
-  }
+      stateStore.set(deserializeResult.value);
+    }
 
-  const replayResult = replayJournal({
-    eventLines: parsedJournal.eventLines,
-    reducer,
-    stateStore,
-    deps,
-  });
-  if (!replayResult.ok) return replayResult;
+    const replayResult = replayJournal(deps)({
+      eventLines: parsedJournal.eventLines,
+      reducer,
+      stateStore,
+    });
+    if (!replayResult.ok) return replayResult;
 
-  return ok();
-}
+    return ok();
+  };
 
 function parseJournal(content: string) {
   const lines = content.split("\n").filter((line) => line.trim() !== "");
@@ -130,84 +130,84 @@ function parseJournal(content: string) {
   return { snapshotLine, eventLines };
 }
 
-function replayJournal<S>({
-  eventLines,
-  reducer,
-  stateStore,
-  deps,
-}: {
-  eventLines: string[];
-  reducer: Reducer<S, unknown>;
-  stateStore: StateStore<S>;
-  deps: SerializerDep;
-}): Result<void, Error> {
-  for (const line of eventLines) {
-    if (!line || line.trim() === "") continue;
+const replayJournal =
+  (deps: SerializerDep) =>
+  <S>({
+    eventLines,
+    reducer,
+    stateStore,
+  }: {
+    eventLines: string[];
+    reducer: Reducer<S, unknown>;
+    stateStore: StateStore<S>;
+  }): Result<void, Error> => {
+    for (const line of eventLines) {
+      if (!line || line.trim() === "") continue;
 
-    const deserializeResult = deps.serializer.deserialize<{
-      action: unknown;
-      stateHash: string;
-      executionTime: Date;
-    }>(line);
+      const deserializeResult = deps.serializer.deserialize<{
+        action: unknown;
+        stateHash: string;
+        executionTime: Date;
+      }>(line);
 
-    if (!deserializeResult.ok) return deserializeResult;
+      if (!deserializeResult.ok) return deserializeResult;
 
-    const { action, stateHash, executionTime } = deserializeResult.value;
+      const { action, stateHash, executionTime } = deserializeResult.value;
 
-    const newState = reducer(stateStore.get(), action, executionTime);
+      const newState = reducer(stateStore.get(), action, executionTime);
 
-    if (simpleHash(newState) !== stateHash) {
-      console.warn(
-        "Inconsistent state detected after restoring event:\n",
-        action,
-      );
-      throw new Error(
-        "Inconsistent state detected during event journal replay. " +
-          "https://github.com/klauswuestefeld/prevayler-clj/blob/master/reference.md#inconsistent-state-detected",
-      );
+      if (simpleHash(newState) !== stateHash) {
+        console.warn(
+          "Inconsistent state detected after restoring event:\n",
+          action,
+        );
+        throw new Error(
+          "Inconsistent state detected during event journal replay. " +
+            "https://github.com/klauswuestefeld/prevayler-clj/blob/master/reference.md#inconsistent-state-detected",
+        );
+      }
+      stateStore.set(newState);
     }
-    stateStore.set(newState);
-  }
 
-  return ok();
-}
+    return ok();
+  };
 
-async function startNewJournal<S>(
-  journalFile: string,
-  backupFile: string | null,
-  journalFileHandleStore: JournalFileHandleStore,
-  state: S,
-  deps: FileSystemDep & TimeDep & SerializerDep,
-): Promise<Result<void, Error>> {
-  const journalDir = path.dirname(journalFile);
-  const journalDirExists = await deps.fileSystem.access(journalDir);
+const startNewJournal =
+  (deps: FileSystemDep & TimeDep & SerializerDep) =>
+  async <S>(
+    journalFile: string,
+    backupFile: string | null,
+    journalFileHandleStore: JournalFileHandleStore,
+    state: S,
+  ): Promise<Result<void, Error>> => {
+    const journalDir = path.dirname(journalFile);
+    const journalDirExists = await deps.fileSystem.access(journalDir);
 
-  if (!journalDirExists.ok) {
-    const mkdirResult = await deps.fileSystem.mkdir(journalDir, {
-      recursive: true,
-    });
-    if (!mkdirResult.ok) return mkdirResult;
-  }
+    if (!journalDirExists.ok) {
+      const mkdirResult = await deps.fileSystem.mkdir(journalDir, {
+        recursive: true,
+      });
+      if (!mkdirResult.ok) return mkdirResult;
+    }
 
-  const fileHandleResult = await deps.fileSystem.open(journalFile, "a");
-  if (!fileHandleResult.ok) return fileHandleResult;
+    const fileHandleResult = await deps.fileSystem.open(journalFile, "a");
+    if (!fileHandleResult.ok) return fileHandleResult;
 
-  journalFileHandleStore.set(fileHandleResult.value);
+    journalFileHandleStore.set(fileHandleResult.value);
 
-  const appendResult = await appendAndFlushJournalEntry(
-    fileHandleResult.value,
-    state,
-    deps,
-  );
-  if (!appendResult.ok) return appendResult;
+    const appendResult = await appendAndFlushJournalEntry(deps)(
+      fileHandleResult.value,
+      state,
+    );
+    if (!appendResult.ok) return appendResult;
 
-  if (backupFile) {
-    const archiveResult = await archiveJournalBackup(backupFile, deps);
-    if (!archiveResult.ok) return archiveResult;
-  }
+    if (backupFile) {
+      const archiveResult = await archiveJournalBackup(deps)(backupFile);
+      if (!archiveResult.ok) return archiveResult;
+    }
 
-  return ok();
-}
+    return ok();
+  };
 
 async function resetJournalFileDescriptor(
   journalFileHandleStore: JournalFileHandleStore,
@@ -232,114 +232,108 @@ type Options<State> = {
 type StateStore<State> = SimpleStore<State>;
 type JournalFileHandleStore = SimpleStore<FileHandle | null>;
 
-export async function createPrevayler<State>(
-  options: Options<State>,
-  deps: FileSystemDep & TimeDep & SerializerDep,
-): Promise<Prevayler<State>> {
-  const reducer = commandFactoriesToReducerAdapter(options.commands);
+export const createPrevayler =
+  (deps: FileSystemDep & TimeDep & SerializerDep) =>
+  async <State>(options: Options<State>): Promise<Prevayler<State>> => {
+    const reducer = commandFactoriesToReducerAdapter(options.commands);
 
-  const state = createSimpleStore<State>(options.initialSystem);
-  const journalFileHandle = createSimpleStore<FileHandle | null>(null);
+    const state = createSimpleStore<State>(options.initialSystem);
+    const journalFileHandle = createSimpleStore<FileHandle | null>(null);
 
-  const journalFilePath = path.join(options.journalDirectory, "journal.log");
+    const journalFilePath = path.join(options.journalDirectory, "journal.log");
 
-  const backupFileNameResult = await createJournalBackup(journalFilePath, deps);
+    const backupFileNameResult =
+      await createJournalBackup(deps)(journalFilePath);
 
-  const isNonNotFoundJournalError =
-    !backupFileNameResult.ok &&
-    backupFileNameResult.error.type !== "JournalNotFound";
-  if (isNonNotFoundJournalError) throw backupFileNameResult.error;
+    const isNonNotFoundJournalError =
+      !backupFileNameResult.ok &&
+      backupFileNameResult.error.type !== "JournalNotFound";
+    if (isNonNotFoundJournalError) throw backupFileNameResult.error;
 
-  if (backupFileNameResult.ok) {
-    const restoreResult = await restoreJournal(
-      reducer,
-      state,
-      backupFileNameResult.value,
-      deps,
+    if (backupFileNameResult.ok) {
+      const restoreResult = await restoreJournal(deps)(
+        reducer,
+        state,
+        backupFileNameResult.value,
+      );
+      if (!restoreResult.ok) throw restoreResult.error;
+    }
+
+    const startNewResult = await startNewJournal(deps)(
+      journalFilePath,
+      backupFileNameResult.ok ? backupFileNameResult.value : null,
+      journalFileHandle,
+      state.get(),
     );
-    if (!restoreResult.ok) throw restoreResult.error;
-  }
+    if (!startNewResult.ok) throw startNewResult.error;
 
-  const startNewResult = await startNewJournal(
-    journalFilePath,
-    backupFileNameResult.ok ? backupFileNameResult.value : null,
-    journalFileHandle,
-    state.get(),
-    deps,
-  );
-  if (!startNewResult.ok) throw startNewResult.error;
+    return {
+      getState: () => state.get(),
+      getTimestamp: () => deps.time.now(),
+      dispatch: async (command) => {
+        return tryAsync(
+          async () => {
+            const executionTime = new Date(deps.time.now());
+            const currentState = state.get();
 
-  return {
-    getState: () => state.get(),
-    getTimestamp: () => deps.time.now(),
-    dispatch: async (command) => {
-      return tryAsync(
-        async () => {
-          const executionTime = new Date(deps.time.now());
-          const currentState = state.get();
+            const action = commandToAction(command);
+            const newState = reducer(currentState, action, executionTime);
 
-          const action = commandToAction(command);
-          const newState = reducer(currentState, action, executionTime);
+            if (newState === currentState) return;
 
-          if (newState === currentState) return;
+            const journalFileHandleValue = journalFileHandle.get();
+            if (journalFileHandleValue === null) {
+              throw Error("Prevayler is closed. Cannot handle event.");
+            }
 
-          const journalFileHandleValue = journalFileHandle.get();
-          if (journalFileHandleValue === null) {
-            throw Error("Prevayler is closed. Cannot handle event.");
-          }
+            const stateHash = simpleHash(newState);
 
-          const stateHash = simpleHash(newState);
+            const appendResult = await appendAndFlushJournalEntry(deps)(
+              journalFileHandleValue,
+              {
+                action,
+                stateHash,
+                executionTime,
+              },
+            );
 
-          const appendResult = await appendAndFlushJournalEntry(
-            journalFileHandleValue,
-            {
-              action,
-              stateHash,
-              executionTime,
-            },
-            deps,
+            if (!appendResult.ok) throw appendResult.error;
+
+            state.set(newState);
+          },
+          (error) => Error(`Failed to dispatch command`, { cause: error }),
+        );
+      },
+      createSnapshot: async () => {
+        const journalFileHandleValue = journalFileHandle.get();
+        if (journalFileHandleValue === null)
+          return err(Error("Journal file not open"));
+
+        const resetResult = await resetJournalFileDescriptor(journalFileHandle);
+        if (!resetResult.ok) return resetResult;
+
+        const backupFileNameResult =
+          await createJournalBackup(deps)(journalFilePath);
+
+        if (!backupFileNameResult.ok)
+          return err(
+            Error(`Failed to create journal backup`, {
+              cause: backupFileNameResult.error,
+            }),
           );
 
-          if (!appendResult.ok) throw appendResult.error;
-
-          state.set(newState);
-        },
-        (error) => Error(`Failed to dispatch command`, { cause: error }),
-      );
-    },
-    createSnapshot: async () => {
-      const journalFileHandleValue = journalFileHandle.get();
-      if (journalFileHandleValue === null)
-        return err(Error("Journal file not open"));
-
-      const resetResult = await resetJournalFileDescriptor(journalFileHandle);
-      if (!resetResult.ok) return resetResult;
-
-      const backupFileNameResult = await createJournalBackup(
-        journalFilePath,
-        deps,
-      );
-
-      if (!backupFileNameResult.ok)
-        return err(
-          Error(`Failed to create journal backup`, {
-            cause: backupFileNameResult.error,
-          }),
+        const startNewResult = await startNewJournal(deps)(
+          journalFilePath,
+          backupFileNameResult.value,
+          journalFileHandle,
+          state.get(),
         );
 
-      const startNewResult = await startNewJournal(
-        journalFilePath,
-        backupFileNameResult.value,
-        journalFileHandle,
-        state.get(),
-        deps,
-      );
-
-      return startNewResult;
-    },
-    close: async () => {
-      const resetResult = await resetJournalFileDescriptor(journalFileHandle);
-      return resetResult;
-    },
+        return startNewResult;
+      },
+      close: async () => {
+        const resetResult = await resetJournalFileDescriptor(journalFileHandle);
+        return resetResult;
+      },
+    };
   };
-}

@@ -49,13 +49,10 @@ export function createTestPrevayler() {
     commands: CommandFactory<ContactState, any>[];
     initialState?: ContactState;
   }) {
-    return createPrevayler(
-      {
-        commands,
-        initialSystem: initialState,
-        journalDirectory: "test-journal",
-      },
-      { time, fileSystem, serializer },
-    );
+    return createPrevayler({ time, fileSystem, serializer })({
+      commands,
+      initialSystem: initialState,
+      journalDirectory: "test-journal",
+    });
   };
 }
