@@ -1,8 +1,8 @@
-import { createPrevayler } from "./index.js";
-import { createCommandFactory, type CommandFactory } from "./command.js";
-import { createTestTime } from "./utils/time.js";
-import { createInMemoryFileSystem } from "./utils/file-system.js";
-import { createSuperjsonSerializer } from "./utils/serializer.js";
+import { createPrevayler } from "./index.ts";
+import { createCommandFactory, type CommandFactory } from "./command.ts";
+import { createTestTime } from "./utils/time.ts";
+import { createInMemoryFileSystem } from "./utils/file-system.ts";
+import { createSuperjsonSerializer } from "./utils/serializer.ts";
 
 type Contact = {
   name: string;

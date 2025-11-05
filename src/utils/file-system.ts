@@ -6,7 +6,7 @@ import {
   copyFile,
   mkdir,
 } from "node:fs/promises";
-import { tryAsync, type Result, ok } from "./result.js";
+import { tryAsync, type Result, ok } from "./result.ts";
 import type { PathLike } from "node:fs";
 import { memfs } from "memfs";
 

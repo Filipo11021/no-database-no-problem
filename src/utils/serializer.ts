@@ -1,5 +1,5 @@
 import { parse, stringify } from "superjson";
-import { trySync, type Result } from "./result.js";
+import { trySync, type Result } from "./result.ts";
 
 export type Serializer = {
   serialize: <S>(state: S) => Result<string, Error>;

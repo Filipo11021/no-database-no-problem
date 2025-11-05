@@ -1,5 +1,5 @@
-import type { Command } from "./command.js";
-import type { Result } from "./utils/result.js";
+import type { Command } from "./command.ts";
+import type { Result } from "./utils/result.ts";
 
 export type Prevayler<S> = {
   /**

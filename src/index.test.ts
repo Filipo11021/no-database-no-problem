@@ -4,7 +4,7 @@ import {
   createTestPrevayler,
   doNothingCommand,
   throwErrorCommand,
-} from "./prepare-test-prevayler.js";
+} from "./prepare-test-prevayler.ts";
 import assert from "node:assert/strict";
 
 void describe("Prevayler", () => {

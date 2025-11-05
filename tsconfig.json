@@ -12,7 +12,10 @@
     // For nodejs:
     "lib": ["esnext"],
     "types": ["node"],
-    // and npm install -D @types/node
+
+    // nodejs ts support
+    "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true,
 
     // Other Outputs
     "sourceMap": true,

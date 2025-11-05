@@ -4,14 +4,14 @@ import {
   commandToAction,
   type CommandFactory,
   type Reducer,
-} from "./command.js";
-import { simpleHash } from "./utils/simple-hash.js";
-import { type FileHandle, type FileSystemDep } from "./utils/file-system.js";
-import { err, ok, tryAsync, type Result } from "./utils/result.js";
-import type { Prevayler } from "./prevayler.js";
-import type { TimeDep } from "./utils/time.js";
-import { createSimpleStore, type SimpleStore } from "./utils/simple-store.js";
-import type { SerializerDep } from "./utils/serializer.js";
+} from "./command.ts";
+import { simpleHash } from "./utils/simple-hash.ts";
+import { type FileHandle, type FileSystemDep } from "./utils/file-system.ts";
+import { err, ok, tryAsync, type Result } from "./utils/result.ts";
+import type { Prevayler } from "./prevayler.ts";
+import type { TimeDep } from "./utils/time.ts";
+import { createSimpleStore, type SimpleStore } from "./utils/simple-store.ts";
+import type { SerializerDep } from "./utils/serializer.ts";
 
 async function createJournalBackup(
   journalFilePath: string,
